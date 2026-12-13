@@ -1,5 +1,6 @@
 # Fill in absolute paths and a dedicated service account before using this file.
-Port 2222
+# The shared listener in sslh-neutrino.cfg forwards SSH here.
+Port 2223
 ListenAddress 127.0.0.1
 HostKey /srv/neutrino/ssh/ssh_host_ed25519_key
 AuthorizedKeysFile /srv/neutrino/ssh/authorized_keys
@@ -14,4 +15,4 @@ DisableForwarding yes
 PermitTTY yes
 Compression no
 SetEnv LC_ALL=C.UTF-8
-ForceCommand /srv/neutrino/bin/neutrino --ssh-session --workspace /srv/neutrino/data/workspace.json --server http://127.0.0.1:4783/v1
+ForceCommand /srv/neutrino/bin/neutrino --ssh-session --workspace /srv/neutrino/data/ssh-workspace.json --server http://127.0.0.1:4783/v1

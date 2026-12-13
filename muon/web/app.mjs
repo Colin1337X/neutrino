@@ -20,6 +20,63 @@ let paging = false;
 let pageAgain = false;
 const pageLimit = Math.min(8, Math.max(1, (navigator.deviceMemory ?? 4) / 2)) * 1024 * 1024;
 
+const palettes = byId("palettes");
+const paletteToggle = byId("palette-toggle");
+function applyTheme(theme) {
+    const choice = [...palettes.querySelectorAll("input")].find(input => input.value === theme);
+    if (!choice) return;
+    choice.checked = true;
+    document.documentElement.dataset.theme = choice.value;
+    byId("palette-name").textContent = choice.parentElement.textContent.trim();
+    document.querySelector('meta[name="theme-color"]').content =
+        getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+}
+try { applyTheme(localStorage.getItem("muon.palette")); } catch { /* Storage may be disabled. */ }
+palettes.onchange = event => {
+    applyTheme(event.target.value);
+    try { localStorage.setItem("muon.palette", event.target.value); } catch { /* Session only. */ }
+};
+palettes.onclick = event => {
+    if (event.target.matches("input")) {
+        palettes.hidePopover();
+        paletteToggle.focus();
+    }
+};
+function positionPalette() {
+    const anchor = paletteToggle.getBoundingClientRect();
+    palettes.style.top = anchor.bottom + 8 + "px";
+    palettes.style.right = Math.max(8, Math.min(innerWidth - palettes.offsetWidth - 8, innerWidth - anchor.right)) + "px";
+}
+palettes.ontoggle = event => {
+    if (event.newState === "open") {
+        positionPalette();
+        palettes.querySelector(":checked").focus();
+    }
+};
+new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--bar-height", document.querySelector(".bar").offsetHeight + "px");
+    if (palettes.matches(":popover-open")) positionPalette();
+}).observe(document.querySelector(".bar"));
+
+function filterLibrary() {
+    const query = byId("filter").value.trim().toLocaleLowerCase();
+    let found = false;
+    for (const item of byId("items").querySelectorAll("button")) {
+        item.hidden = !(item.title || item.textContent).toLocaleLowerCase().includes(query);
+        if (!item.hidden) found = true;
+    }
+    byId("no-matches").hidden = !query || found || !!byId("items").querySelector(".empty");
+}
+byId("filter").oninput = filterLibrary;
+byId("focus").onclick = () => submit("/focus");
+
+function updateCount() {
+    let words = 0;
+    const tokens = /\S+/gu;
+    while (tokens.test(editor.value)) ++words;
+    byId("word-count").textContent = words.toLocaleString() + (words === 1 ? " word" : " words");
+}
+
 function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -107,11 +164,17 @@ function writeLibrary(next) {
     items.replaceChildren();
     const rows = next.roleplay ? next.library : [{id: "", title: "Scratchpad"}, ...next.library];
     for (const item of rows) {
-        const row = button(item.title, () => openItem(next.roleplay, item.id));
+        const path = next.roleplay ? [] : item.title.split("/").filter(Boolean);
+        const row = button(path.pop() || item.title, () => openItem(next.roleplay, item.id));
+        if (path.length) {
+            row.title = item.title;
+            row.append(element("small", path.join(" › ")));
+        }
         row.setAttribute("aria-current", String(item.id === next.id));
         items.append(row);
     }
     if (!rows.length) items.append(element("p", "Create a story to begin.", "empty"));
+    filterLibrary();
 }
 
 function makeMessage(message) {
@@ -166,7 +229,10 @@ function writeEditor(next) {
     const switched = editorId !== next.id;
     const draft = drafts.get(next.id);
     const wanted = (draft ? draft.text : next.manuscript).replace(/\r\n?/g, "\n");
-    if (editorId !== next.id || editor.value !== wanted) editor.value = wanted;
+    if (switched || editor.value !== wanted) {
+        editor.value = wanted;
+        updateCount();
+    }
     editorId = next.id;
     byId("save").disabled = !draft;
     if (switched && !draft) loadPage(next.id);
@@ -299,6 +365,8 @@ function writePanel(panel, busy) {
 function quickTools(roleplay) {
     if (toolMode === roleplay) return;
     toolMode = roleplay;
+    byId("filter").value = "";
+    filterLibrary();
     const tools = roleplay ? [
         ["Narrate", "/narrate"], ["Swipe", "/swipe"], ["Branches", "/branch"], ["Compendium", "/memory"],
         ["World", "/world"], ["Build world", "/bootstrap"], ["Stats", "/stats"], ["Models", "/model"],
@@ -307,7 +375,15 @@ function quickTools(roleplay) {
         ["Continue", "/continue"], ["Revisions", "/revisions"], ["Story Bible", "/bible"],
         ["Context", "/context"], ["Start roleplay", "/play"], ["Models", "/model"], ["Prompt trace", "/trace"], ["Neofetch", "/neofetch"]
     ];
-    byId("quick-tools").replaceChildren(...tools.map(([label, command]) => button(label, () => submit(command))));
+    const list = byId("quick-tools");
+    list.replaceChildren();
+    for (const [label, command] of tools) {
+        if (command === "/model") continue;
+        if (command === "/trace") list.append(element("h3", "Diagnostics"));
+        const action = button(label, () => submit(command));
+        action.append(element("kbd", command));
+        list.append(action);
+    }
 }
 
 function render(next) {
@@ -327,6 +403,8 @@ function render(next) {
     if (byId("status").textContent !== status) byId("status").textContent = status;
     byId("cancel").hidden = !next.busy;
     workspace.dataset.focus = String(next.compact);
+    byId("focus").setAttribute("aria-pressed", String(next.compact));
+    byId("focus").textContent = next.compact ? "Exit focus" : "Focus";
     if (switched) {
         content.scrollTop = 0;
         earlier = null;
@@ -410,6 +488,7 @@ document.addEventListener("keydown", event => {
 });
 editor.addEventListener("input", () => {
     if (!state || state.roleplay) return;
+    updateCount();
     const base = drafts.get(editorId)?.base ?? state.manuscript;
     if (editor.value === base) {
         drafts.delete(editorId);

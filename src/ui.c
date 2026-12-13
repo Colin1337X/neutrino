@@ -7,18 +7,64 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ROOT "\x1b[48;2;15;19;23m"
-#define RAIL "\x1b[48;2;21;26;30m"
-#define FIELD "\x1b[48;2;30;36;41m"
-#define PICK "\x1b[48;2;29;56;54m"
-#define PLUM "\x1b[48;2;54;43;29m"
-#define TXT "\x1b[38;2;236;232;220m"
-#define DIM "\x1b[38;2;173;184;180m"
-#define QUIET "\x1b[38;2;144;159;155m"
-#define LINE "\x1b[38;2;58;72;74m"
-#define MINT "\x1b[38;2;147;227;204m"
-#define AMBER "\x1b[38;2;246;200;139m"
-#define GOLD "\x1b[38;2;252;215;155m"
+// Style strings combine palette slots with ordinary terminal escape sequences.
+#define ROOT "\001"
+#define RAIL "\002"
+#define FIELD "\003"
+#define PICK "\004"
+#define SECONDARY "\005"
+#define TXT "\006"
+#define DIM "\007"
+#define QUIET "\010"
+#define LINE "\011"
+#define ACCENT "\012"
+#define AMBER "\013"
+#define GOLD "\014"
+static const char *const theme_names[THEME_COUNT] = {"Blue Ink", "Sea Glass", "Rosewood"};
+static const char *const themes[THEME_COUNT][12] = {
+    {
+        "\x1b[48;2;16;21;40m",
+        "\x1b[48;2;21;29;53m",
+        "\x1b[48;2;32;44;73m",
+        "\x1b[48;2;49;62;113m",
+        "\x1b[48;2;68;54;89m",
+        "\x1b[38;2;240;242;255m",
+        "\x1b[38;2;195;203;234m",
+        "\x1b[38;2;158;174;211m",
+        "\x1b[38;2;57;72;108m",
+        "\x1b[38;2;196;183;255m",
+        "\x1b[38;2;151;214;255m",
+        "\x1b[38;2;255;212;150m",
+    },
+    {
+        "\x1b[48;2;16;29;30m",
+        "\x1b[48;2;22;40;41m",
+        "\x1b[48;2;32;54;56m",
+        "\x1b[48;2;35;75;70m",
+        "\x1b[48;2;73;59;41m",
+        "\x1b[38;2;239;251;247m",
+        "\x1b[38;2;196;220;215m",
+        "\x1b[38;2;156;188;184m",
+        "\x1b[38;2;59;89;86m",
+        "\x1b[38;2;151;232;206m",
+        "\x1b[38;2;246;202;145m",
+        "\x1b[38;2;255;214;152m",
+    },
+    {
+        "\x1b[48;2;33;25;33m",
+        "\x1b[48;2;48;33;43m",
+        "\x1b[48;2;66;46;59m",
+        "\x1b[48;2;89;54;73m",
+        "\x1b[48;2;84;64;43m",
+        "\x1b[38;2;255;241;235m",
+        "\x1b[38;2;231;200;207m",
+        "\x1b[38;2;198;164;174m",
+        "\x1b[38;2;103;68;86m",
+        "\x1b[38;2;255;169;189m",
+        "\x1b[38;2;255;209;151m",
+        "\x1b[38;2;255;225;151m",
+    },
+};
 #define BOLD "\x1b[1m"
 #define NORMAL "\x1b[22m"
 
@@ -55,7 +101,15 @@ static Layout layout(const App *a)
     return l;
 }
 static void position(App *a, int x, int y) { format(&a->screen, "\x1b[%d;%dH", y + 1, x + 1); }
-static void styled(App *a, const char *style) { append(&a->screen, style); }
+static void styled(App *a, const char *style)
+{
+    const int theme = a->theme_menu ? a->theme_cursor : a->theme;
+    while (*style && (unsigned char)*style <= 12) {
+        append(&a->screen, themes[theme][*style - 1]);
+        ++style;
+    }
+    append(&a->screen, style);
+}
 static void spaces(App *a, int n)
 {
     static const char space[] = "                                                                ";
@@ -287,20 +341,25 @@ static void header(App *a, const Layout *l)
     const int y = l->dense ? 0 : 1;
     const int x = l->left + (l->dense ? 1 : 2);
     for (int row = 0; row <= y; ++row) paint(a, l->left, row, l->width, RAIL);
-    cell(a, x, y, 12, RAIL TXT BOLD, "▰ Neutrino");
+    cell(a, x, y, 12, RAIL ACCENT BOLD, "◈ Neutrino");
     if (l->width >= 48) {
-        cell(a, x + 15, y, 14, a->roleplay ? RAIL DIM NORMAL : PICK MINT BOLD, "  Manuscript  ");
-        cell(a, x + 30, y, 12, a->roleplay ? PLUM AMBER BOLD : RAIL DIM NORMAL, "  Roleplay  ");
+        cell(a, x + 15, y, 14, a->roleplay ? RAIL DIM NORMAL : PICK ACCENT BOLD, "  Manuscript  ");
+        cell(a, x + 30, y, 12, a->roleplay ? SECONDARY AMBER BOLD : RAIL DIM NORMAL, "  Roleplay  ");
     } else {
-        cell(a, x + 12, y, l->width - 13, a->roleplay ? PLUM AMBER BOLD : PICK MINT BOLD,
+        cell(a, x + 12, y, l->width - 13, a->roleplay ? SECONDARY AMBER BOLD : PICK ACCENT BOLD,
              a->roleplay ? " Roleplay " : " Manuscript ");
     }
     if (l->width >= 71)
-        right(a, l->left + l->width - 2, y, 24, a->ssh_session ? RAIL MINT NORMAL : RAIL QUIET NORMAL,
+        right(a, l->left + l->width - 2, y, 24, a->ssh_session ? RAIL ACCENT NORMAL : RAIL QUIET NORMAL,
               a->demo ? "Demo workspace" : a->ssh_session ? "SSH workspace" : "Local workspace");
     else if (a->ssh_session && (l->width >= 58 || (l->width >= 36 && l->width < 48)))
-        right(a, l->left + l->width - 2, y, 4, RAIL MINT NORMAL, "SSH");
-    if (l->width >= 53 && l->width < 90) cell(a, x + 44, y, 2, RAIL QUIET NORMAL, "F2");
+        right(a, l->left + l->width - 2, y, 4, RAIL ACCENT NORMAL, "SSH");
+    if (l->width >= 53) cell(a, x + 44, y, 2, RAIL QUIET NORMAL, "F2");
+    if (l->width >= 90) {
+        char label[32];
+        snprintf(label, sizeof label, " F12  %s ▾ ", theme_names[a->theme_menu ? a->theme_cursor : a->theme]);
+        cell(a, l->left + l->width - 39, y, 19, FIELD ACCENT NORMAL, label);
+    }
     rule(a, l->left, l->top - 1, l->width, RAIL LINE NORMAL);
 }
 
@@ -312,7 +371,7 @@ static void library(App *a, const Layout *l)
         paint(a, x, l->top + row, width, RAIL);
         if (!l->library_only) cell(a, x + width, l->top + row, 1, RAIL LINE NORMAL, "│");
     }
-    cell(a, x + 2, l->top, width - 4, RAIL TXT BOLD, a->roleplay ? "Stories" : "Library");
+    cell(a, x + 2, l->top, width - 4, a->roleplay ? RAIL AMBER BOLD : RAIL ACCENT BOLD, a->roleplay ? "STORIES" : "LIBRARY");
     if (width >= 17 && a->focus != LIBRARY)
         right(a, x + width - 2, l->top, 2, RAIL QUIET NORMAL, "F3");
     int capacity = maximum(1, l->height - 3), count = ui_library_size(a);
@@ -324,9 +383,9 @@ static void library(App *a, const Layout *l)
         const char *name = a->roleplay ? js(item, "title") : item ? js(item, "name") : "Scratchpad";
         bool active = item == (a->roleplay ? a->story : a->scene);
         bool cursor = a->focus == LIBRARY && i == a->rail_cursor;
-        const char *style = active || cursor ? (a->roleplay ? PLUM AMBER : PICK MINT) : RAIL DIM;
+        const char *style = active || cursor ? (a->roleplay ? SECONDARY AMBER : PICK ACCENT) : RAIL DIM;
         paint(a, x, y, width, style);
-        cell(a, x + 1, y, 1, style, cursor ? "▸" : active ? "▏" : " ");
+        cell(a, x + 1, y, 1, style, cursor ? "▸" : active ? "◆" : "·");
         clipped_cell(a, x + 3, y, width - 4, style, name);
     }
     if (!count) cell(a, x + 2, y, width - 4, RAIL QUIET, "No stories yet");
@@ -353,7 +412,7 @@ static void detail(App *a, const Layout *l)
         paint(a, l->detail_x, y + row, l->detail, RAIL);
         cell(a, l->detail_x, y + row, 1, RAIL LINE NORMAL, "│");
     }
-    cell(a, x, y, w, RAIL TXT BOLD, "Context");
+    cell(a, x, y, w, RAIL ACCENT BOLD, "CONTEXT");
     if (l->height < 12) return;
     char stat[80];
     cell(a, x, y + 2, w, RAIL QUIET NORMAL, a->roleplay ? "Story history" : "Draft");
@@ -378,7 +437,7 @@ static void detail(App *a, const Layout *l)
         release(&room);
     } else if (a->selected) {
         snprintf(stat, sizeof stat, "%zu bytes selected", a->selection_b - a->selection_a);
-        cell(a, x, y + 5, w, RAIL MINT, stat);
+        cell(a, x, y + 5, w, RAIL ACCENT, stat);
     }
     cell(a, x, y + 8, w, RAIL QUIET, "Model");
     clipped_cell(a, x, y + 9, w, RAIL TXT, ui_model(a));
@@ -411,6 +470,10 @@ static void reading_context(App *a, const Layout *l, int x, int width)
         }
     }
     if (a->editing) append(&crumb, crumb.len ? " · Editing" : "Editing");
+    if (!a->roleplay && !l->detail) {
+        int words = word_count(a->editing ? str(&a->edit) : scene_text(&a->ws, a->scene));
+        format(&crumb, "%s%d word%s", crumb.len ? "  ·  " : "", words, words == 1 ? "" : "s");
+    }
     if (crumb.len) clipped_cell(a, x, l->top + 1, width, ROOT QUIET NORMAL, str(&crumb));
     release(&crumb);
 }
@@ -427,7 +490,7 @@ static int draw_lines(App *a, const char *s, Rows rows, int first, int x, int y,
             size_t start = mark_a > row.start ? mark_a : row.start;
             size_t end = mark_b < row.end ? mark_b : row.end;
             int used = display(a, s + row.start, start - row.start, width);
-            styled(a, PICK MINT);
+            styled(a, PICK ACCENT);
             used += display(a, s + start, end - start, width - used);
             styled(a, ROOT TXT);
             display(a, s + end, row.end - end, width - used);
@@ -442,7 +505,7 @@ static void scroll_mark(App *a, const Layout *l, int line, int count, int height
     cell(a, x, start_y, 1, ROOT LINE, "╷");
     cell(a, x, start_y + height - 1, 1, ROOT LINE, "╵");
     int knob = (int)((long long)line * (height - 1) / (count - height));
-    cell(a, x, start_y + knob, 1, ROOT MINT, "│");
+    cell(a, x, start_y + knob, 1, ROOT ACCENT, "│");
 }
 static void editor_cursor(App *a, int x, int y)
 {
@@ -456,15 +519,15 @@ static void manuscript(App *a, const Layout *l, int x, int y, int width, int hei
     const char *s = a->editing ? str(&a->edit) : scene_text(&a->ws, a->scene);
     if (!*s && !a->editing) {
         if (height < 3) {
-            cell(a, x, y, width, ROOT MINT, "F4 edit  ·  /draft generate");
+            cell(a, x, y, width, ROOT ACCENT, "F4 edit  ·  /draft generate");
             a->scroll = a->scroll_max = 0;
             return;
         }
         if (a->scene) {
             cell(a, x, y, width, ROOT DIM NORMAL, "This scene is empty.");
-            cell(a, x, y + 2, width, ROOT MINT, "F4  Start writing     /draft  Generate a first pass");
+            cell(a, x, y + 2, width, ROOT ACCENT, "F4  Start writing     /draft  Generate a first pass");
         } else {
-            cell(a, x, y, width, ROOT MINT BOLD, "Write a scene or play it out.");
+            cell(a, x, y, width, ROOT ACCENT BOLD, "Write a scene or play it out.");
             cell(a, x, y + 2, width, ROOT TXT NORMAL, "F4          Write in the scratchpad");
             if (height >= 4) cell(a, x, y + 3, width, ROOT TXT, "/scene      Create a manuscript scene");
             if (height >= 5) cell(a, x, y + 4, width, ROOT TXT, "/import     Bring in a project, session or character");
@@ -544,7 +607,7 @@ static void roleplay(App *a, const Layout *l, int x, int y, int width, int heigh
         Row r = rows.items[i];
         const char *s = body.data + r.start;
         const char *style = !strncmp(s, "◆  ", 5) ? ROOT AMBER BOLD :
-                            !strncmp(s, "›  ", 5) ? ROOT MINT BOLD : ROOT TXT NORMAL;
+                            !strncmp(s, "›  ", 5) ? ROOT ACCENT BOLD : ROOT TXT NORMAL;
         position(a, x, y + i - line);
         styled(a, style);
         display(a, s, r.end - r.start, width);
@@ -611,7 +674,7 @@ static void metric(App *a, int x, int y, int width, const char *label, const cha
 {
     for (int row = 0; row < 3; ++row) paint(a, x, y + row, width, FIELD);
     clipped_cell(a, x + 2, y, width - 4, FIELD DIM NORMAL, label);
-    clipped_cell(a, x + 2, y + 1, width - 4, FIELD MINT BOLD, value);
+    clipped_cell(a, x + 2, y + 1, width - 4, FIELD ACCENT BOLD, value);
     clipped_cell(a, x + 2, y + 2, width - 4, FIELD QUIET NORMAL, detail);
 }
 
@@ -620,7 +683,7 @@ static void neofetch(App *a, const Layout *l, int x, int y, int width, int heigh
     const Neofetch *neo = &a->neo;
     const Json *server = neo->server;
     const char *gateway = server ? "Online" : neo->error.len ? "Unavailable" : "Checking…";
-    const char *gateway_style = server ? ROOT MINT BOLD : neo->error.len ? ROOT GOLD BOLD : ROOT DIM BOLD;
+    const char *gateway_style = server ? ROOT ACCENT BOLD : neo->error.len ? ROOT GOLD BOLD : ROOT DIM BOLD;
     cell(a, x, l->top, width, ROOT TXT BOLD, "Neofetch");
     if (width >= 28) right(a, x + width, l->top, 13, gateway_style, gateway);
     rule(a, x, y - 1, width, ROOT LINE NORMAL);
@@ -655,7 +718,7 @@ static void neofetch(App *a, const Layout *l, int x, int y, int width, int heigh
     if (width >= 65 && height >= 8) {
         const int art_rows = (int)(sizeof mark / sizeof *mark);
         for (int row = 0; row < minimum(art_rows, height); row++)
-            cell(a, x, y + row, 20, row == 3 ? ROOT AMBER BOLD : ROOT MINT NORMAL, mark[row]);
+            cell(a, x, y + row, 20, row == 3 ? ROOT AMBER BOLD : ROOT ACCENT NORMAL, mark[row]);
         x += 24;
         width -= 24;
     }
@@ -710,7 +773,7 @@ static void neofetch(App *a, const Layout *l, int x, int y, int width, int heigh
 static void composer(App *a, const Layout *l, const Rows *wrapped, int *cx, int *cy)
 {
     int x = content_x(l) - 1, y = l->input_y, w = content_width(l) + 2;
-    const char *accent = a->roleplay ? FIELD AMBER BOLD : FIELD MINT BOLD;
+    const char *accent = a->roleplay ? FIELD AMBER BOLD : FIELD ACCENT BOLD;
     const char *style = a->focus == COMPOSER || a->editing ? accent : FIELD QUIET NORMAL;
     if (!l->dense) {
         cell(a, x + 1, y - 1, w - 2, ROOT DIM NORMAL,
@@ -774,23 +837,23 @@ static void palette(App *a, const Layout *l)
     int shown = minimum(count ? count : 1, minimum(8, maximum(1, bottom - l->top - 2)));
     int first = clamp(a->command_cursor - shown + 1, 0, maximum(0, count - shown));
     int x = content_x(l) - 1, y = bottom - 1 - shown, w = content_width(l) + 2;
-    const char *border = a->roleplay ? RAIL AMBER NORMAL : RAIL MINT NORMAL;
+    const char *border = a->roleplay ? RAIL AMBER NORMAL : RAIL ACCENT NORMAL;
     card(a, x, y, w, shown + 2, border);
     cell(a, x + 2, y, w - 4, border, " Commands ");
     if (w >= 52) right(a, x + w - 2, y, 24, border, " ↑↓ select  Esc close ");
     for (int i = 0; i < shown; i++) {
         int n = first + i;
         bool focused = n == a->command_cursor && count;
-        const char *bg = focused ? (a->roleplay ? PLUM : PICK) : RAIL;
+        const char *bg = focused ? (a->roleplay ? SECONDARY : PICK) : RAIL;
         paint(a, x + 1, y + i + 1, w - 2, bg);
         if (count) {
             const Command *cmd = &commands[matches[n]];
             Text name = {0};
             format(&name, "/%s", cmd->name);
             cell(a, x + 2, y + i + 1, minimum(18, w - 3),
-                 focused ? (a->roleplay ? PLUM AMBER BOLD : PICK MINT BOLD) : RAIL TXT NORMAL, str(&name));
+                 focused ? (a->roleplay ? SECONDARY AMBER BOLD : PICK ACCENT BOLD) : RAIL TXT NORMAL, str(&name));
             if (w > 34) cell(a, x + 20, y + i + 1, w - 22,
-                focused ? (a->roleplay ? PLUM TXT NORMAL : PICK TXT NORMAL) : RAIL DIM NORMAL, cmd->summary);
+                focused ? (a->roleplay ? SECONDARY TXT NORMAL : PICK TXT NORMAL) : RAIL DIM NORMAL, cmd->summary);
             release(&name);
         } else cell(a, x + 2, y + i + 1, w - 4, RAIL DIM, "No matching commands");
     }
@@ -814,8 +877,8 @@ static void model_popup(App *a, int *cx, int *cy)
                                   menu->editing ? "Save changes" :
                                   menu->provider >= MODEL_PROVIDER_COUNT ? "Switch provider" : "Apply",
                                   "Edit / rename", menu->confirming ? "Confirm delete" : "Delete profile"};
-    card(a,x,y,w,h,RAIL MINT NORMAL);
-    cell(a,x+2,y,w-4,RAIL MINT BOLD,menu->editing ? " Edit provider " : " Model settings ");
+    card(a,x,y,w,h,RAIL ACCENT NORMAL);
+    cell(a,x+2,y,w-4,RAIL ACCENT BOLD,menu->editing ? " Edit provider " : " Model settings ");
     *cx = *cy = -1;
     int fields[MODEL_FIELD_COUNT], count = 0, focused = 0;
     for (int i = 0; i < MODEL_FIELD_COUNT; ++i) {
@@ -861,11 +924,11 @@ static void session_popup(App *a, int *cx, int *cy)
     const Session *s = &a->session;
     const bool admin = s->admin_prompt;
     const bool saved = s->form_local && s->auth.saved;
-    const int width = minimum(76,a->cols-4), height = admin ? 7 : 10;
+    const int width = minimum(76,a->cols-4), height = admin ? 7 : minimum(13,a->rows);
     const int x = (a->cols-width)/2, y = (a->rows-height)/2;
     const int label_width = width >= 60 ? 17 : 12, field_width = width-label_width-5;
-    card(a,x,y,width,height,RAIL MINT NORMAL);
-    cell(a,x+2,y,width-4,RAIL MINT BOLD,admin ? " Admin access " : " Connect to Neutrino ");
+    card(a,x,y,width,height,RAIL ACCENT NORMAL);
+    cell(a,x+2,y,width-4,RAIL ACCENT BOLD,admin ? " Admin access " : " Connect to Neutrino ");
     const char *const values[] = {
         saved ? "B. Start saved local server" : s->form_local ? "B. Set up a local server" : "A. Connect to a host",
         str(&s->form_host), "", "",
@@ -874,11 +937,20 @@ static void session_popup(App *a, int *cx, int *cy)
     };
     const char *const labels[] = {"Connection","Host URL","Password","Admin password","Processing",""};
     int row = y+2;
+    if (!admin && height >= 12) {
+        int tab = (width - 4) / 2;
+        cell(a,x+2,row,tab,s->form_local ? RAIL DIM NORMAL : PICK ACCENT BOLD,
+             tab >= 16 ? " A  Remote host " : " A  Host ");
+        cell(a,x+2+tab,row,tab,s->form_local ? PICK ACCENT BOLD : RAIL DIM NORMAL,
+             tab >= 17 ? " B  Local server " : " B  Local ");
+        row += 2;
+    }
     *cx = *cy = -1;
     for (int i = admin ? 3 : 0; i < (admin ? 4 : 6); ++i) {
         if (!admin && (saved ? i > 0 && i < 5 : s->form_local ? i == 1 || i == 4 : i == 3)) continue;
         bool selected = admin || s->field == i;
         const char *style = selected ? PICK TXT BOLD : RAIL TXT NORMAL;
+        if (i == 5 && height == 13) ++row;
         if (selected) paint(a,x+1,row,width-2,PICK);
         clipped_cell(a,x+2,row,label_width,style,labels[i]);
         const char *value = values[i];
@@ -896,7 +968,8 @@ static void session_popup(App *a, int *cx, int *cy)
             *cx = x+2+label_width+(int)(typed < visible ? typed : visible);
             *cy = row;
         }
-        clipped_cell(a,x+2+label_width,row,field_width,style,value);
+        if (i == 5) cell(a,x+2,row,width-4,selected ? PICK ACCENT BOLD : RAIL ACCENT BOLD,value);
+        else clipped_cell(a,x+2+label_width,row,field_width,style,value);
         ++row;
     }
     clipped_cell(a,x+2,y+height-3,width-4,RAIL GOLD NORMAL,
@@ -918,8 +991,8 @@ static void password_popup(App *a, int *cx, int *cy)
     const char *const labels[] = {"New admin password","Repeat admin password","New connection password",
                                   "Repeat connection","Remove connection password",""};
     const char *const compact[] = {"New admin","Repeat admin","New connection","Repeat connect","Remove password",""};
-    card(a,x,y,width,height,RAIL MINT NORMAL);
-    cell(a,x+2,y,width-4,RAIL MINT BOLD," Change local passwords ");
+    card(a,x,y,width,height,RAIL ACCENT NORMAL);
+    cell(a,x+2,y,width-4,RAIL ACCENT BOLD," Change local passwords ");
     *cx = *cy = -1;
     int row = y+1;
     for (int i = 0; i <= PASS_SAVE; ++i) {
@@ -945,13 +1018,36 @@ static void password_popup(App *a, int *cx, int *cy)
         width >= 54 ? "Tab move   ←→ toggle removal   Enter   Esc cancel" : "Tab   ←→   Enter   Esc");
 }
 
+static void theme_popup(App *a, const Layout *l)
+{
+    int width = minimum(32, l->width - 2);
+    int x = l->left + l->width - width - (l->width >= 90 ? 8 : 1);
+    int y = l->top - 1;
+    card(a, x, y, width, THEME_COUNT + 4, RAIL ACCENT NORMAL);
+    cell(a, x + 2, y, width - 4, RAIL ACCENT BOLD, " Palette ");
+    for (int i = 0; i < THEME_COUNT; ++i) {
+        bool selected = i == a->theme_cursor;
+        int row = y + i + 1;
+        paint(a, x + 1, row, width - 2, selected ? PICK : RAIL);
+        cell(a, x + 2, row, 1, selected ? PICK ACCENT : RAIL DIM, i == a->theme ? "◆" : " ");
+        cell(a, x + 4, row, width - 10, selected ? PICK TXT BOLD : RAIL DIM NORMAL, theme_names[i]);
+        for (int j = 0; j < 3; ++j) {
+            position(a, x + width - 5 + j, row);
+            append(&a->screen, themes[i][j == 0 ? 3 : 8 + j]);
+            append(&a->screen, j == 0 ? " " : "█");
+        }
+    }
+    cell(a, x + 2, y + THEME_COUNT + 2, width - 4, RAIL DIM NORMAL, "↑↓ Move  Enter  Esc");
+}
+
 static void frame(App *a)
 {
     clear(&a->screen);
-    styled(a, "\x1b[?25l" ROOT NORMAL "\x1b[2J\x1b[H");
+    append(&a->screen, "\x1b[?25l");
+    styled(a, ROOT NORMAL "\x1b[2J\x1b[H");
     Layout l = layout(a);
     if (a->cols < 26 || a->rows < 10) {
-        cell(a, 0, 0, a->cols, ROOT MINT BOLD, "Neutrino · enlarge terminal");
+        cell(a, 0, 0, a->cols, ROOT ACCENT BOLD, "Neutrino · enlarge terminal");
         return;
     }
     Rows prompt = {0};
@@ -973,7 +1069,7 @@ static void frame(App *a)
         neofetch(a, &l, x, y, width, height);
     } else if (a->view_panel) panel(a, &l, x, y, width, height);
     else {
-        clipped_cell(a, x, l.top, width, ROOT TXT BOLD,
+        clipped_cell(a, x, l.top, width, a->roleplay ? ROOT AMBER BOLD : ROOT ACCENT BOLD,
                      a->roleplay ? ui_story_name(a) : ui_scene_name(a));
         if (!l.dense) reading_context(a, &l, x, width);
         rule(a, x, y - 1, width, ROOT LINE NORMAL);
@@ -987,7 +1083,7 @@ static void frame(App *a)
                        a->view_panel ? (l.width >= 72 && a->panel_preview ? "←→ Candidates   F8 Apply   F9 Reject   Esc Close" :
                                         l.width >= 54 ? "PgUp/PgDn Scroll   Esc Close" : "Esc Close") :
                        l.width >= 90 ? "F2 Mode   F3 Library   Ctrl+P Commands" :
-                       l.width >= 53 ? "F3 Library   Ctrl+P Commands" : "F1 Help";
+                       l.width >= 53 ? "F3 Library  F12 Palette  Ctrl+P" : "F1 Help";
     int reserve = display_width(keys, strlen(keys)) + 3;
     paint(a, l.left, a->rows - 1, l.width, RAIL);
     clipped_cell(a, l.left + 2, a->rows - 1, l.width - reserve - 3,
@@ -996,6 +1092,7 @@ static void frame(App *a)
     if (a->session.rotating_passwords) password_popup(a,&cx,&cy);
     else if (a->session.open || a->session.admin_prompt) session_popup(a,&cx,&cy);
     else if (a->model_menu.open) model_popup(a,&cx,&cy);
+    else if (a->theme_menu) { theme_popup(a, &l); cx = cy = -1; }
     else palette(a, &l);
     styled(a, ROOT TXT NORMAL);
     if (cx >= 0 && cy >= 0) editor_cursor(a, cx, cy);

@@ -496,7 +496,7 @@ static void show_help(App *a)
         "F3  Library                  F4  Edit manuscript\n"
         "F5  Continue / narrate       F6  Context sources\n"
         "F7  Candidate review         F8  Accept candidate\n"
-        "F9  Reject review            F10 Story Bible\n"
+        "F9  Reject review            F10 Story Bible     F12 Palette\n"
         "Ctrl+P  Command palette      Ctrl+Q  Save and quit\n"
         "Page Up / Down  Scroll       Esc  Close or cancel\n\n"
         "In the editor, Ctrl+S saves, Esc discards the editing buffer,\n"
@@ -3007,6 +3007,24 @@ static void key_event(App *a, int key)
     if (key == KEY_CLOSED) { a->quit = true; return; }
     if (a->session.open || a->session.admin_prompt || a->session.rotating_passwords) { login_key(a,key); return; }
     if (a->model_menu.open && key != 17) { model_menu_key(a,key); return; }
+    if (key == KEY_F12 && !a->theme_menu) {
+        a->theme_menu = true;
+        a->theme_cursor = a->theme;
+        return;
+    }
+    if (a->theme_menu && key != 17) {
+        if (key == KEY_UP || key == KEY_DOWN) {
+            int step = key == KEY_UP ? -1 : 1;
+            a->theme_cursor = (a->theme_cursor + step + THEME_COUNT) % THEME_COUNT;
+        } else if (key == 13 || key == 10) {
+            a->theme = a->theme_cursor;
+            a->theme_menu = false;
+            put(a->ws.root, "terminalTheme", cJSON_CreateNumber(a->theme));
+            a->ws.dirty = true;
+            save(a);
+        } else if (key == 27 || key == KEY_F12 || key == 3) a->theme_menu = false;
+        return;
+    }
     if (a->editing && key != 17) { edit_key(a, key); return; }
     if (a->phase.menu && a->view_panel && a->focus==PANEL) {
         const int size=cJSON_GetArraySize(a->phase.menu);
@@ -4292,6 +4310,8 @@ static int run(int argc, char **argv)
         release(&error);
     }
     initial_selection(&a);
+    int theme = number(a.ws.root, "terminalTheme");
+    if (theme >= 0 && theme < THEME_COUNT) a.theme = theme;
     a.session.browser_setup = a.browser && !a.demo && !a.session.serving &&
         !*env("NEUTRINO_WEB_HOST","") && !strcmp(env("NEUTRINO_WEB_BIND","127.0.0.1"),"127.0.0.1");
     if (!a.demo && !a.ssh_session && !dump && (!a.browser || a.session.browser_setup)) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111519">
+  <meta name="theme-color" content="#101528">
   <title>Muon</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./app.css">
@@ -11,22 +11,35 @@
 </head>
 <body>
   <header class="bar">
-    <a class="brand" href="./" aria-label="Muon home"><span aria-hidden="true">✦</span> Muon</a>
+    <a class="brand" href="./" aria-label="Muon home"><span aria-hidden="true"></span> Muon</a>
     <nav class="modes" aria-label="Workspace mode">
       <button id="manuscript-mode" type="button">Manuscript</button>
       <button id="roleplay-mode" type="button">Roleplay</button>
     </nav>
     <div class="bar-tools">
       <a class="interface-switch" id="tau-switch" href="/tau/" hidden>Switch to Tau</a>
+      <button id="palette-toggle" popovertarget="palettes" aria-label="Color palette" title="Color palette">
+        <span class="swatches" aria-hidden="true"></span><span id="palette-name">Blue Ink</span>
+      </button>
+      <div id="palettes" popover>
+        <fieldset>
+          <legend>Color palette</legend>
+          <label data-theme="ink"><input type="radio" name="theme" value="ink" checked><span class="swatches"></span>Blue Ink</label>
+          <label data-theme="sea"><input type="radio" name="theme" value="sea"><span class="swatches"></span>Sea Glass</label>
+          <label data-theme="rose"><input type="radio" name="theme" value="rose"><span class="swatches"></span>Rosewood</label>
+        </fieldset>
+      </div>
       <button id="models" type="button">Model</button>
       <button class="mobile-library" id="library-toggle" type="button" aria-controls="library" aria-expanded="false">Library</button>
-      <button id="command-toggle" class="command-trigger" type="button" aria-haspopup="dialog">Commands <kbd>/</kbd></button>
+      <button aria-label="Commands" id="command-toggle" class="command-trigger" type="button" aria-haspopup="dialog"><span>Commands</span> <kbd>/</kbd></button>
     </div>
   </header>
   <div class="workspace" id="workspace">
     <aside class="library" id="library" aria-labelledby="library-title">
       <div class="section-top"><h2 id="library-title">Library</h2><button id="create" type="button" aria-label="Create">+</button></div>
+      <input type="search" id="filter" aria-label="Search library" placeholder="Search library">
       <div id="items" class="items"></div>
+      <p id="no-matches" hidden>No matching titles</p>
       <details class="files" id="files">
         <summary>Files</summary>
         <div class="file-options">
@@ -47,7 +60,10 @@
     <main class="stage">
       <div class="stage-heading">
         <div><p id="section-label">Workspace</p><h1 id="title">Opening workspace…</h1></div>
-        <button id="tools-toggle" class="mobile-tools" type="button" aria-controls="tools" aria-expanded="false">Tools</button>
+        <div class="view-actions">
+          <button id="focus" type="button" aria-pressed="false">Focus</button>
+          <button id="tools-toggle" class="mobile-tools" type="button" aria-controls="tools" aria-expanded="false">Tools</button>
+        </div>
       </div>
       <div id="content" class="content">
         <section id="roleplay" class="story" aria-label="Conversation" hidden>
@@ -60,6 +76,7 @@
           <label class="visually-hidden" for="editor">Manuscript text</label>
           <textarea id="editor" spellcheck="true" placeholder="Begin writing here…"></textarea>
           <div class="editor-tools">
+            <span id="word-count"></span>
             <button id="save" type="button">Save manuscript</button>
             <button id="select" type="button">Use selection</button>
           </div>

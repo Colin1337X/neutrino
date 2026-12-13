@@ -230,6 +230,8 @@ typedef struct {
     Workspace ws;
     Json *scene, *story;
     bool roleplay, demo, quit, compact, editing, slash, view_panel;
+    bool theme_menu;
+    int theme, theme_cursor;
     bool panel_preview, panel_neofetch, selected, ssh_session, browser;
     Focus focus;
     Text screen, prompt, edit, info, status, trace, simulation_trace, server_address;
@@ -284,6 +286,7 @@ extern const Command commands[];
 extern const size_t command_count;
 extern const char *const operation_names[OP_COUNT];
 
+enum { THEME_COUNT = 3 };
 void ui_draw(App *app);
 void ui_frame(App *app);
 void ui_dump(App *app, int cols, int rows);

@@ -282,17 +282,33 @@ The C headless reader fetches up to three direct pages per search and extracts r
 
 Sources are shown with URLs, available dates, and excerpts. The latest successful lookup is available to the narrator in the same story or writing scene until replaced or cleared. It is session-local. Each reply uses the set of sources available when generation began. If a saved roleplay reply contains no URL from that set, Neutrino adds up to three links under **Sources supplied for this reply**. `/trace` distinguishes links written by the narrator from links added on save. Search terms go to the configured engines. The gateway performs the network requests, including in SSH sessions.
 
-## Serve the TUI over SSH
+## Serve Neutrino, Tau, and Muon on one port
 
-Install the C executable on the SSH host and start the inference server there. Configure a separate OpenSSH listener with [the example configuration](docs/sshd_config.example). Replace the account and paths with your deployment values, generate a host key, and install the intended user's public key in the configured authorized-keys file. Restrict those files to the serving account and administrator as appropriate. Configure a non-root account with write access to its workspace directory. To use a gateway token, supply it to the gateway and expose the same value to the forced command through the private OpenSSH service configuration.
+On the Linux host, install the Neutrino executable, the built Muon web assets, OpenSSH, and `sslh`. Start the inference gateway as usual. Configure OpenSSH with [the example configuration](docs/sshd_config.example), which listens on `127.0.0.1:2223`. Replace the account and paths with your deployment values. Generate a host key, install the intended user's public key, and give the non-root service account write access to its workspace directory. If the inference gateway uses a token, supply it to the forced command and the Tau process through their service environments.
 
-Validate the separate configuration with `sshd -t -f /path/to/sshd_config` before starting it with `sshd -f /path/to/sshd_config`. The example listens on loopback, and the client connects with a PTY:
+Validate the OpenSSH configuration with `sshd -t -f /path/to/sshd_config` before starting it with `sshd -f /path/to/sshd_config`. For an existing deployment, move its SSH listener off port `2222` before starting `sslh` there. Start Tau and Muon with these settings in a separate process. Set `NEUTRINO_WEB_TOKEN` in that process's environment to a secret of at least 16 characters, and set `NEUTRINO_MUON_DIR` to the directory containing the built Muon `index.html`.
+
+```sh
+NEUTRINO_WEB_BIND=127.0.0.1 NEUTRINO_WEB_HOST=127.0.0.1:2222 \
+  /srv/neutrino/bin/neutrino --web --host --port 7000 \
+  --workspace /srv/neutrino/data/tau-workspace.json --server http://127.0.0.1:4783/v1
+```
+
+Run `sslh` in the foreground or under a service manager using [the shared listener configuration](docs/sslh-neutrino.cfg). It routes SSH and browser traffic on port `2222` to the appropriate loopback service.
+
+```sh
+sslh -F /path/to/sslh-neutrino.cfg
+```
+
+Open Tau at `http://127.0.0.1:2222/tau/` or Muon at `http://127.0.0.1:2222/muon/`. Tau asks for `NEUTRINO_WEB_TOKEN` on connect. Use the same address and port for the terminal client.
 
 ```sh
 ssh -tt -p 2222 neutrino@127.0.0.1
 ```
 
-OpenSSH handles authentication and encryption. A forced command launches Neutrino on the host without a remote shell, SFTP, or forwarding. The SSH session disables arbitrary filename commands and changing the inference server. `/trace` remains available in the TUI. A workspace permits one writer, so a second connection to the same workspace reports a lock until the first closes. Use distinct workspace paths and OS accounts for separate users. The tested deployment uses Linux OpenSSH in WSL. [OpenSSH forced-command documentation](https://man.openbsd.org/sshd_config.5#ForceCommand)
+OpenSSH handles authentication and encryption. A forced command launches Neutrino without a remote shell, SFTP, or forwarding. The SSH session disables arbitrary filename commands and changing the inference server. `/trace` remains available in the TUI. SSH and Tau use separate workspace files because each file permits one writer. Muon saves its workspace in the browser, where storage is scoped to the URL origin. Export and import your data to move it between origins. [OpenSSH forced-command documentation](https://man.openbsd.org/sshd_config.5#ForceCommand)
+
+For remote use, bind `sslh` to the external interface and replace its `http` target with a `tls` target pointing to a loopback HTTPS reverse proxy. Terminate TLS with a trusted certificate and forward HTTP/1.1 to `127.0.0.1:7000` with the browser's original `Host` header. Set `NEUTRINO_WEB_HOST` to that public host and port as sent by the browser. Keep the SSH, TLS proxy, and Neutrino backend listeners on loopback. Muon can use OPFS and WebGPU on the resulting HTTPS origin. [sslh configuration documentation](https://github.com/yrutschle/sslh/blob/master/doc/config.md)
 
 The TUI adapts to terminal resizes and caps its rendered viewport at 240 columns by 120 rows.
 
